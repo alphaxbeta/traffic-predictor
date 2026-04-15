@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<title>Traffic Predictor Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:#f4f6f9;
+text-align:center;
+padding-top:40px;
+}
+
+.container{
+background:white;
+width:600px;
+margin:auto;
+padding:30px;
+border-radius:10px;
+box-shadow:0px 0px 10px rgba(0,0,0,0.2);
+}
+
+input{
+width:80%;
+padding:8px;
+margin:8px;
+}
+
+button{
+padding:10px 20px;
+background:#007bff;
+color:white;
+border:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+button:hover{
+background:#0056b3;
+}
+
+table{
+margin-top:20px;
+border-collapse:collapse;
+width:100%;
+}
+
+th,td{
+border:1px solid #ccc;
+padding:8px;
+}
+
+th{
+background:#007bff;
+color:white;
+}
+
+canvas{
+margin-top:20px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Traffic Congestion Predictor</h2>
+
+<input id="hour" placeholder="Hour (0-23)"><br>
+<input id="day" placeholder="Day (0=Mon ... 6=Sun)"><br>
+<input id="temp" placeholder="Temperature"><br>
+<input id="clouds" placeholder="Cloud %"><br>
+<input id="rain" placeholder="Rain amount"><br>
+
+<button onclick="predict()">Predict Traffic</button>
+
+<h3 id="result"></h3>
+
+<h3>Prediction History</h3>
+
+<table id="historyTable">
+<thead>
+<tr>
+<th>ID</th>
+<th>Hour</th>
+<th>Day</th>
+<th>Temp</th>
+<th>Clouds</th>
+<th>Rain</th>
+<th>Prediction</th>
+</tr>
+</thead>
+
+<tbody></tbody>
+
+</table>
+
+<h3>Traffic Prediction Analytics</h3>
+
+<canvas id="trafficChart" width="400" height="200"></canvas>
+
+</div>
+
+<script>
+
+let chart
+
+async function predict(){
+
+let data = {
+hour: parseInt(document.getElementById("hour").value),
+day: parseInt(document.getElementById("day").value),
+temp: parseFloat(document.getElementById("temp").value),
+clouds: parseInt(document.getElementById("clouds").value),
+rain: parseFloat(document.getElementById("rain").value)
+}
+
+let response = await fetch("http://127.0.0.1:8000/predict",{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify(data)
+})
+
+let result = await response.json()
+
+let labels = ["Low Traffic","Medium Traffic","High Traffic"]
+
+document.getElementById("result").innerText = labels[result.traffic_level]
+
+loadHistory()
+
+}
+
+async function loadHistory(){
+
+let response = await fetch("http://127.0.0.1:8000/history")
+
+let data = await response.json()
+
+let table = document.querySelector("#historyTable tbody")
+
+table.innerHTML = ""
+
+let labels = ["Low","Medium","High"]
+
+data.forEach(row => {
+
+let tr = document.createElement("tr")
+
+tr.innerHTML = `
+<td>${row[0]}</td>
+<td>${row[1]}</td>
+<td>${row[2]}</td>
+<td>${row[3]}</td>
+<td>${row[4]}</td>
+<td>${row[5]}</td>
+<td>${labels[row[6]]}</td>
+`
+
+table.appendChild(tr)
+
+})
+
+updateChart(data)
+
+}
+
+function updateChart(data){
+
+let low = 0
+let medium = 0
+let high = 0
+
+data.forEach(row => {
+
+if(row[6] == 0) low++
+if(row[6] == 1) medium++
+if(row[6] == 2) high++
+
+})
+
+let ctx = document.getElementById("trafficChart").getContext("2d")
+
+if(chart){
+chart.destroy()
+}
+
+chart = new Chart(ctx,{
+type:"bar",
+data:{
+labels:["Low","Medium","High"],
+datasets:[{
+label:"Traffic Predictions",
+data:[low,medium,high]
+}]
+}
+})
+
+}
+
+loadHistory()
+
+</script>
+
+</body>
+</html>
